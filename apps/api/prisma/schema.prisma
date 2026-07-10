@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BusinessRole {
+  OWNER_ADMIN
+  ACCOUNTANT
+  OPERATOR
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+}
+
+enum BusinessType {
+  goods
+  services
+  mixed
+}
+
+enum LedgerAccountType {
+  asset
+  liability
+  equity
+  income
+  expense
+}
+
+enum AuditEntityType {
+  company
+  member
+  fiscal_year
+  account
+}
+
+model User {
+  id              String       @id @default(cuid())
+  fullName        String
+  email           String       @unique
+  passwordHash    String
+  isActive        Boolean      @default(true)
+  membership      Membership?
+  sessions        Session[]
+  invitedMembers  Membership[] @relation("MembershipInvitedBy")
+  auditEvents     AuditEvent[] @relation("AuditActor")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model Company {
+  id            String       @id @default(cuid())
+  legalName     String
+  tradeName     String
+  countryCode   String       @default("IN")
+  currencyCode  String       @default("INR")
+  gstin         String?
+  timezone      String
+  businessType  BusinessType
+  baseStateCode String
+  memberships   Membership[]
+  fiscalYears   FiscalYear[]
+  accounts      Account[]
+  auditEvents   AuditEvent[]
+  sessions      Session[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Membership {
+  id             String           @id @default(cuid())
+  companyId      String
+  userId         String?          @unique
+  fullName       String
+  email          String
+  role           BusinessRole
+  status         MembershipStatus @default(INVITED)
+  invitedByUserId String?
+  invite         InviteToken?
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invitedBy      User?            @relation("MembershipInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  sessions       Session[]
+
+  @@unique([companyId, email])
+}
+
+model InviteToken {
+  id             String      @id @default(cuid())
+  membershipId   String      @unique
+  tokenHash      String      @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime    @default(now())
+  membership     Membership  @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+}
+
+model FiscalYear {
+  id          String    @id @default(cuid())
+  companyId   String
+  label       String
+  startsOn    DateTime
+  endsOn      DateTime
+  locked      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, label])
+}
+
+model Account {
+  id           String            @id @default(cuid())
+  companyId     String
+  code         String
+  name         String
+  type         LedgerAccountType
+  parentCode   String?
+  gstRelevant  Boolean           @default(false)
+  system       Boolean           @default(false)
+  active       Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, code])
+}
+
+model AuditEvent {
+  id          String          @id @default(cuid())
+  companyId    String
+  actorUserId  String?
+  actorName   String
+  action      String
+  entityType  AuditEntityType
+  entityId    String
+  summary     String
+  occurredAt  DateTime        @default(now())
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actorUser   User?           @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+}
+
+model Session {
+  id               String      @id @default(cuid())
+  userId           String
+  companyId        String
+  membershipId     String
+  refreshTokenHash String
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  userAgent        String?
+  ipAddress        String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company          Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  membership       Membership  @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+}

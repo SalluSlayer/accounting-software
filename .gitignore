@@ -1,0 +1,17 @@
+node_modules
+.next
+dist
+coverage
+.turbo
+.env
+.env.local
+.env.*
+.DS_Store
+*.tsbuildinfo
+__pycache__
+.pytest_cache
+.venv
+apps/ai/.venv
+.tools
+.pnpm*
+.github*
